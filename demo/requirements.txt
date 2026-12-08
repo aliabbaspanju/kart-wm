@@ -1,0 +1,14 @@
+# Model dependencies resolved with Reactor Runtime during `reactor build`.
+# `build.runtime_version` in reactor.yaml selects the Runtime release.
+# The versions the pinned upstream source locks in its uv.lock.
+diffusers==0.41.0
+huggingface-hub==1.33.0
+numpy==2.2.6
+pillow==12.3.0
+pyyaml==6.0.3
+safetensors==0.8.0
+torch==2.14.1
+# Imported by the upstream modules the model loads. The build resolves a
+# package from the PyTorch index first when that index carries it, so this
+# pin is a version that index publishes.
+tqdm==4.66.5

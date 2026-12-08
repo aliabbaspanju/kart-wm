@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# The folder prepare_weights.py builds, or a symlink to it.
+/weights

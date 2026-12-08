@@ -1,0 +1,62 @@
+$schema: reactor/v2
+
+model:
+  name: kart-wm
+  version: v0.1.0
+  description: |
+    Drive a SuperTuxKart race on the Lighthouse track that a world model generates frame by frame from the keys you hold.
+  # The GPU is chosen at deploy time: reactor deploy <env> --gpu NVIDIA_RTX6000_PRO.
+  resources:
+    sessions:
+      # No count: the CLI sets it to runtime.model_server.max_batch, so every
+      # session runtime has a row in the batch.
+      shared_memory:
+        input: 64Ki  # a step's keys and, on a new race, its start
+        output: 256Ki  # a step's 128x128 frame: 48 KiB
+
+runtime:
+  import: kart_wm:KartWm
+  model_server:
+    import: kart_wm_server:KartWmServer
+    # Races per step, one row each, which also sets the session count. 14
+    # fits an RTX PRO 6000 and leaves headroom on a B200, which holds 20; 1 is
+    # a single session on any GPU. See "Sizing" in the README before changing it.
+    max_batch: 14
+    # A step closes as soon as every live session has a request waiting; the
+    # window only runs out while a session is paused or has no client. The
+    # window counts from the first request's arrival, so a window shorter than a
+    # step splits the sessions into groups that take turns, each step half
+    # full. A frame period (66.7 ms) and a little more keeps them in one batch.
+    batch_window: 0.07
+  config: kart_wm.yaml
+  # The folder that prepare_weights.py builds. Nothing downloads at runtime.
+  weights_path: ./weights
+  recording:
+    enabled: true
+    chunk_seconds: 4
+    clip_max_seconds: 300
+    video_track: main_video
+    video:
+      codec: h264
+      preset: veryfast
+      crf: 23
+
+build:
+  runtime_version: "3.12.1"
+  python_requirements: requirements.txt
+  # torch 2.14.1 from PyPI is a CUDA 13.0 build.
+  cuda_version: "13.0.2"
+  python_version: "3.12"
+  system_packages:
+    - git
+  runtime_env:
+    # The checkpoints come from the weights folder; nothing downloads at runtime.
+    HF_HUB_OFFLINE: "1"
+  # kart_wm.yaml pins the same revision.
+  run:
+    - >-
+      git init /opt/kart-wm
+      && git -C /opt/kart-wm fetch --depth 1
+      https://github.com/aliabbaspanju/kart-wm.git
+      7dc180c69c187e65e870d09d787707773b3bb786
+      && git -C /opt/kart-wm checkout --detach FETCH_HEAD

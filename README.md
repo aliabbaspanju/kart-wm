@@ -72,6 +72,7 @@ Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
 - [docs/mario-kart-ds.md](docs/mario-kart-ds.md): data collection, the bot, the dataset format
 - [docs/supertuxkart.md](docs/supertuxkart.md): setup notes, the driver's modes, the dataset format
 - [docs/hosting.md](docs/hosting.md): export a checkpoint and host the player (locally or on Modal)
+- [demo/README.md](demo/README.md): serve the SuperTuxKart model on [Reactor](https://docs.reactor.inc) and play it in the browser
 - [docs/PLAN.md](docs/PLAN.md): the original design notes
 
 ## Layout
@@ -81,6 +82,7 @@ game_wms/   encode, data, model (causal DiT), train, sample, fast (real-time gen
   mkds/     Mario Kart DS: emulator, track from the ROM, bot, collect, local web player
   tuxkart/  SuperTuxKart: collect, bot, coverage, preview, local player
 deploy/     export a bundle, the hosted player (Modal), eval, the web page
+demo/       the SuperTuxKart model on Reactor: the runtime adapter, weights prep, a browser client
 ```
 
 ## License

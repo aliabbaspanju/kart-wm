@@ -1,0 +1,35 @@
+/*
+ * Copyright 2026 Reactor Technologies, Inc.
+ * SPDX-License-Identifier: Apache-2.0
+ * From the Reactor Cookbook demo at models/echo-wm/demo in
+ * https://github.com/reactor-team/reactor-cookbook, modified for kart-wm.
+ * Licensed under the Apache License, Version 2.0: see LICENSE-APACHE and
+ * NOTICE in demo/client/.
+ */
+
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #0b0c0e;
+  --color-panel: #14161a;
+  --color-panel-raised: #1c1f25;
+  --color-edge: #272b33;
+  --color-ink: #f2f4f7;
+  --color-ink-dim: #9aa3af;
+  --color-ink-faint: #666e7a;
+  --color-live: #4ade80;
+  --color-pending: #fbbf24;
+  --color-alert: #f87171;
+  --color-accent: #7dd3fc;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
