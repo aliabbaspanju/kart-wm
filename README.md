@@ -50,12 +50,17 @@ uv run python -m game_wms.train --data data/lighthouse_latents --preset base --s
 uv run python -m game_wms.tuxkart.web      # play it in the browser (uses runs/base-100k)
 ```
 
-Or skip training: the trained SuperTuxKart model is on Hugging Face at
-[alipanju/supertuxkart-wm](https://huggingface.co/alipanju/supertuxkart-wm).
+Or skip training: the trained **Mario Kart DS** (4 latest 100k course models + 3 multi-driver
+16-kart fine-tunes) and **SuperTuxKart** checkpoints are on Hugging Face at
+[alipanju/kart-wm](https://huggingface.co/alipanju/kart-wm).
 
 ```bash
-uv run hf download alipanju/supertuxkart-wm --local-dir hf/supertuxkart-wm
+# Play SuperTuxKart locally
+uv run hf download alipanju/kart-wm --exclude "mkds/*" --local-dir hf/supertuxkart-wm
 uv run python -m game_wms.tuxkart.web --ckpt hf/supertuxkart-wm/ckpt.pt --data hf/supertuxkart-wm/data
+
+# Or download a Mario Kart DS checkpoint (includes pre-encoded start-line latents, no ROM needed)
+uv run hf download alipanju/kart-wm --include "mkds/waluigi_pinball/*" --local-dir hf/kart-wm
 ```
 
 Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
@@ -82,6 +87,7 @@ deploy/     export a bundle, the hosted player (Modal), eval, the web page
 
 MIT, see [LICENSE](LICENSE). The vendored `third_party/pystk-data/` package is licensed under
 GPLv3 (see [third_party/pystk-data/LICENSE](third_party/pystk-data/LICENSE)). This repository
-is code only: no ROMs, savestates, gameplay data or model weights (the trained SuperTuxKart
-model is on Hugging Face under CC BY-SA 4.0; the Mario Kart DS models are not released). The
+is code only: no ROMs, savestates, gameplay data or model weights (the trained checkpoints are
+on Hugging Face at [alipanju/kart-wm](https://huggingface.co/alipanju/kart-wm) — SuperTuxKart
+under CC BY-SA 4.0 and Mario Kart DS for non-commercial research/educational fan use). The
 license covers the code, not any game or its assets. A fan project, not affiliated with or endorsed by Nintendo.
