@@ -1,0 +1,5 @@
+torch>=2.6
+diffusers==0.41.0
+accelerate>=1.0
+numpy>=1.26
+pillow>=10.1

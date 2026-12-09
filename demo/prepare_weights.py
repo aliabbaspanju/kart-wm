@@ -2,7 +2,7 @@
 
 Run it once, on any machine with about 1 GB free, before ``reactor run`` or
 ``reactor deploy``. The folder joins two repositories: the SuperTuxKart world
-model (``alipanju/supertuxkart-wm``: the checkpoint and the held-out drives a
+model (``alipanju/kart-wm``: the checkpoint and the held-out drives a
 race starts from) and the FLUX.1 VAE that decodes its frames
 (``black-forest-labs/FLUX.1-schnell``, ``vae/`` only). FLUX.1-schnell is
 gated: accept its terms on the model card, then pass a token that can read it::

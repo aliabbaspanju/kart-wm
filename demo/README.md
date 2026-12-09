@@ -23,7 +23,7 @@ count, down to a single session on a small GPU; see
   NVIDIA driver and NVIDIA Container Toolkit.
 - One NVIDIA GPU with CUDA 13 support. One session needs about 2 GB of GPU
   memory; 20 sessions about 6 GB.
-- The [model card](https://huggingface.co/alipanju/supertuxkart-wm) (CC BY-SA
+- The [model card](https://huggingface.co/alipanju/kart-wm) (CC BY-SA
   4.0). Frames are decoded with the
   [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) VAE,
   whose repository is gated: accept its terms with your Hugging Face account.

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <style>
   :root { --bg:#fff; --fg:#111; --muted:#6b6b6b; --faint:#c4c4c4; --line:#e2e2e2; --panel:#f5f5f5;
-          --mono:"Times New Roman", Times, serif; --sans:"Times New Roman", Times, serif; }  /* the browser's default serif */
+          --mono:"Times New Roman", Times, serif; --sans:"Times New Roman", Times, serif; }  /* as alipanju.com (the browser default serif) */
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
   html { background:var(--bg); color-scheme:light; }
@@ -23,12 +23,23 @@
           min-height:100svh; padding:48px 24px 40px; max-width:1680px; margin:0 auto; }
   .intro h1 { margin:0; font:700 40px/1.05 var(--mono); letter-spacing:.02em; }
   /* game toggle: which world model the player runs */
+  .games { display:inline-flex; margin:0 0 22px; border:1px solid #444; }
+  .games button { padding:8px 14px; border:0; background:#000; cursor:pointer; font:600 13px/1 var(--mono); color:#9a9a9a; }
+  .games button + button { border-left:1px solid #444; }
+  .games button:hover { color:#fff; }
+  .games button[aria-pressed="true"] { background:#fff; color:#000; }
   .tagline { margin:10px 0 0; font:400 15px/1.5 var(--mono); color:var(--muted); }
   .facts { margin:22px 0 0; font:600 14px/1.6 var(--mono); color:var(--fg); }
   .intro p { margin:16px 0 0; }
   .intro .lead { margin-top:26px; }
   .links { display:flex; flex-wrap:wrap; gap:8px 26px; margin-top:24px; font:600 15px/1.4 var(--mono); }
   .note { color:var(--muted); font-size:15px; }
+  .ctas { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0 22px; }
+  /* tighter than .readbtn elsewhere, so Blog Post, GitHub and Hugging Face fit on one row */
+  .ctas .readbtn { margin:0; padding:10px 11px; gap:6px; font-size:13px; letter-spacing:.03em; }
+  @media (max-width:420px) { .ctas { gap:6px; } .ctas .readbtn { padding:9px 9px; gap:5px; font-size:12px; letter-spacing:.02em; } }
+  .readbtn.gh svg { flex:none; }
+  .readbtn .hfmark { font-size:17px; line-height:1; transform:none !important; }
 
   .stage { min-width:0; }
   /* The game screen stays dark on the white page (the dark palette, scoped to it); the controls below it are light. */
@@ -38,6 +49,8 @@
             overflow:hidden; border:1px solid var(--line); user-select:none; -webkit-user-select:none; touch-action:manipulation; }
   .player:fullscreen { border:0; max-height:none; background:#000; }
   .player:fullscreen canvas { object-fit:contain; }
+  .stream { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:fill; background:#000; }
+  .player:fullscreen .stream { width:auto; height:auto; max-width:100%; max-height:100%; aspect-ratio:var(--aspect, 4/3); margin:auto; object-fit:fill; }
   /* the dream playing behind Play: the model's own output, dimmed and coarsened */
   .preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; image-rendering:pixelated;
              filter:saturate(.55) brightness(.42) contrast(1.05); transform:scale(1.02); }
@@ -55,7 +68,12 @@
   .big:hover, .big:focus-visible { background:#fff; color:#000; border-color:#fff; }
   .big svg { flex:none; }
   .sub { font-size:14px; color:#bdbdbd; }
-  .sub:empty { display:none; }
+  .sub:empty { display:none; }  /* an empty line still takes the overlay's gap, which pushes the course grid off-centre */
+  .queueinfo { display:inline-flex; align-items:center; justify-content:center; gap:7px; font:500 13px/1.3 var(--mono); color:#dcdcdc; text-shadow:0 1px 4px rgba(0,0,0,.95); }
+  .queueinfo.busy { color:#f3d28f; }
+  .qdot { width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
+  .queueinfo.busy .qdot { animation:qpulse 1.6s ease-in-out infinite; }
+  @keyframes qpulse { 0%, 100% { opacity:1; } 50% { opacity:.35; } }
   .textbtn { background:none; border:0; padding:4px; cursor:pointer; color:#bdbdbd; font-size:14px; text-decoration:underline; text-underline-offset:4px; }
   .textbtn:hover { color:#fff; }
   .msg { max-width:420px; font-size:15px; color:#d6d6d6; }
@@ -70,6 +88,7 @@
   .choosehead { margin:0; font:600 13px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:#dcdcdc; }
   .homecourses { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;
                  width:min(560px, calc(100cqw - 40px), calc((100cqh - 92px) * 4 / 3)); }
+  @media (min-width:901px) { #choose:has(#choosesub:not(:empty)) .homecourses { width:min(560px, calc(100cqw - 40px), calc((100cqh - 120px) * 4 / 3)); } }
   .hc { position:relative; padding:0; border:1px solid #777; background:#000 center/cover; aspect-ratio:4/3; cursor:pointer; overflow:hidden;
         transition:border-color .15s, transform .15s; }
   .hc:hover, .hc:focus-visible { border-color:#fff; transform:translateY(-2px); }
@@ -98,9 +117,23 @@
   .chip.primary { background:#fff; color:#000; border-color:#fff; }
   .codebox input { width:220px; padding:12px 14px; background:#000; border:1px solid #666; color:#fff; font:500 16px var(--mono); text-align:center; }
 
-  .hud { position:absolute; left:10px; top:8px; font:600 12px/1 var(--mono); color:rgba(255,255,255,.75); text-shadow:0 1px 2px #000; pointer-events:none; }
+  .hud { display:none; }  /* replaced by the editorial live strip below the viewport */
 
-  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:12px; }
+  .livestrip { display:flex; align-items:center; justify-content:space-between; gap:10px;
+               padding:7px 0; border-bottom:1px solid var(--line);
+               font:400 12.5px/1.2 var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; }
+  .livestrip .ls-left { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+  .livestrip .ls-dot { width:6px; height:6px; border-radius:50%; background:#dc2626; flex:none;
+                       box-shadow:0 0 5px rgba(220,38,38,.45); animation:qpulse 1.5s ease-in-out infinite; }
+  .livestrip b { color:var(--fg); font-weight:600; }
+  .livestrip .ls-pipe { font:400 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                        color:var(--muted); white-space:nowrap; flex:none; }
+  .livestrip .ls-pipe .k { display:inline-block; padding:1px 4px; border:1px solid #d4d4d4;
+                           color:var(--fg); background:#fafafa; margin:0 1px; }
+  .livestrip .ls-pipe .k.idle { color:var(--muted); border-color:var(--line); background:transparent; }
+  @media (max-width:480px) { .livestrip .ls-pipe { display:none; } }
+
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:10px; }
   .bar .where { margin-right:auto; font:600 13px/1.3 var(--mono); color:var(--fg); }
   /* Controls: white with dark text; black with white text while pressed (and while a toggle is on). */
   .bar button { padding:7px 12px; border:1px solid var(--fg); background:#fff; cursor:pointer; font:500 13px/1 var(--sans); color:var(--fg); }
@@ -130,16 +163,50 @@
   .pad button { border:1px solid var(--fg); background:#fff; font:600 13px/1.1 var(--mono); color:var(--fg); touch-action:none; }
   .pad button small { display:block; font:500 10px var(--sans); color:var(--muted); margin-top:2px; }
   .pad button.on small { color:#ccc; }
+  /* SM64: an 8-way stick on the left, A B Z and the C buttons on the right */
+  .stick { position:relative; width:132px; height:132px; border-radius:50%; border:1px solid var(--fg); background:#fff; touch-action:none; }
+  .stick .nub { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px; border-radius:50%; background:#fff; border:1px solid var(--fg); pointer-events:none; }
+  .stick.on .nub { background:var(--fg); }
+  .pad.n64 { grid-template-columns:repeat(3, 56px); grid-template-rows:repeat(2, 56px); }
   @media (pointer:coarse) { body.playing .touch:not(.off) { display:grid; } }
+
+  /* ---- How it works ---- */
+  .article { max-width:1680px; margin:0 auto; padding:40px 24px 80px; border-top:1px solid var(--line); }
+  .article > div { max-width:760px; }
+  .article h2 { margin:56px 0 14px; font:700 20px/1.3 var(--mono); }
+  .article h2:first-child { margin-top:20px; }
+  .article p, .article li { color:#d2d2d2; }
+  .article ul { padding-left:20px; margin:10px 0; }
+  .article li { margin:6px 0; }
+  .article code { font:500 14px var(--mono); color:#fff; }
+  .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin:20px 0; }
+  .stats div { background:#000; padding:16px; }
+  .stats b { display:block; font:700 24px/1.1 var(--mono); color:#fff; }
+  .stats span { font-size:13px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; margin:18px 0 8px; font:400 14px/1.4 var(--mono); }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  td.best { color:#fff; font-weight:600; }
+  .tablewrap { overflow-x:auto; }
+  .caption { font-size:13px; color:var(--muted); }
+
+  /* link back to the personal site (absolute, so it also works when run locally) */
+  .home { position:fixed; top:22px; left:24px; z-index:30; font:400 14px/1 var(--mono); color:var(--muted); text-decoration:none; }
+  .home:hover { color:var(--fg); }
+  .by a { color:inherit; text-decoration:underline; text-decoration-color:#555; text-underline-offset:3px; }
+  .by a:hover { text-decoration-color:currentColor; }
 
   @media (max-width:900px) {
     .hud { display:none; }  /* the fps/step/buffer readout: clutter on a small screen */
+    .home { position:static; display:inline-block; margin:18px 16px 0; }
     .sub:empty { display:none; }  /* the empty status line under the course grid took a gap below it */
     .big { padding:12px 22px; font-size:13px; }
     #choose { padding:10px 14px; gap:6px; }
     .choosehead { font-size:11px; }
     #chooseBack { font-size:12px; padding:2px 4px; }
     .homecourses { gap:8px; width:min(calc(100cqw - 28px), calc((100cqh - 70px) * 4 / 3)); } .hc span small svg { width:7px; height:8px; }
+    #choosesub { display:none; }
     .hero { grid-template-columns:1fr; min-height:0; gap:24px; padding:28px 16px 24px; }
     .intro h1 { font-size:32px; }
     .hero { gap:16px; padding-top:18px; }
@@ -148,6 +215,8 @@
     .intro .lead { margin-top:10px; font-size:15px; line-height:1.45; }
     .intro .note { margin-top:6px; font-size:13px; }
     .player { max-height:none; }
+    .article { padding:28px 16px 64px; }
+    .stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .drivers { grid-template-columns:repeat(4, minmax(0, 1fr)); }
     .picker { position:fixed; inset:0; z-index:20; padding:20px 16px max(20px, env(safe-area-inset-bottom)); gap:14px; background:rgba(0,0,0,.96); }
   }
@@ -156,11 +225,12 @@
 <body>
 <section class="hero">
   <div class="intro">
+    <div class="games" id="games" hidden><button data-game="mkds" aria-pressed="true">Mario Kart DS</button><button data-game="sm64" aria-pressed="false">Super Mario 64</button></div>
     <h1 id="title">Mario Kart World Model</h1>
     <p class="tagline" id="tagline">A playable world model of Mario&nbsp;Kart&nbsp;DS, trained on a single Nvidia RTX&nbsp;6000&nbsp;Ada</p>
     <p class="facts" id="facts">4 courses · 15&nbsp;fps</p>
     <p class="lead" id="lead">A 130M parameter diffusion transformer trained using diffusion forcing to generate each frame in real-time. Trained on 25 hours of bot driving per course.</p>
-    <p class="note">A fan project, not affiliated with Nintendo.</p>
+    <p class="note">Fan project, not affiliated with Nintendo.</p>
   </div>
 
   <div class="stage">
@@ -168,6 +238,7 @@
       <video class="preview" id="preview" muted playsinline autoplay preload="auto" poster="assets/previews/yoshi_falls.jpg"></video>
       <div class="scan" id="scan"></div>
       <canvas id="screen" width="640" height="480" hidden></canvas>
+      <video class="stream" id="stream" muted playsinline autoplay hidden></video>
       <div class="hud" id="hud" hidden></div>
       <div class="kbd" id="kbd" data-game="mkds">
         <div class="grp"><div class="kc"><kbd>Esc</kbd><span>menu</span></div><div class="kc"><kbd>⌫</kbd><span>restart</span></div></div>
@@ -181,11 +252,13 @@
       <div class="overlay" id="home">
         <button class="big" id="play"><svg aria-hidden="true" width="11" height="12" viewBox="0 0 11 12" fill="currentColor"><path d="M1 1l9 5-9 5z"/></svg>Play Now</button>
         <div class="sub" id="homesub"></div>
+        <div class="sub queueinfo" id="homequeue"></div>
         <button class="textbtn" id="pick" hidden>Or pick a driver</button>
       </div>
 
       <div class="overlay dim" id="choose" hidden>
         <h2 class="choosehead">Pick a course</h2>
+        <div class="sub queueinfo" id="choosesub"></div>
         <div class="homecourses" id="homecourses"></div>
         <button class="textbtn" id="chooseBack">← Back</button>
       </div>
@@ -207,10 +280,15 @@
       <div class="overlay dim" id="status" hidden>
         <div class="spinner" id="spin"></div>
         <div class="msg" id="statusText"></div>
+        <button class="textbtn" id="cancelWait" hidden>Cancel</button>
         <div class="pickrow" id="statusBtns" hidden><button class="chip primary" id="again">Play again</button><button class="chip" id="toHome">Back</button></div>
       </div>
     </div>
 
+    <div class="livestrip" id="livestrip" hidden>
+      <span class="ls-left"><span class="ls-dot" aria-hidden="true"></span><span><b>Generated live</b> · <span id="liveMeta">frame 0 · 15 fps</span></span></span>
+      <span class="ls-pipe" id="livePipe" aria-hidden="true"><span class="k idle">idle</span> → frame</span>
+    </div>
     <div class="bar" id="bar" hidden>
       <span class="where" id="where"></span>
       <button id="restart">Restart</button>
@@ -225,36 +303,41 @@
         <button data-key="5">L<small>item</small></button><button data-key="1">B<small>brake</small></button>
       </div>
     </div>
+    <div class="touch off" id="touch64" data-game="sm64">
+      <div class="stick" id="stick"><div class="nub" id="nub"></div></div>
+      <div class="pad n64">
+        <button data-key="7">C◀<small>camera</small></button><button data-key="5">B<small>punch</small></button><button data-key="8">C▶<small>camera</small></button>
+        <button data-key="6">Z<small>crouch</small></button><span></span><button data-key="4">A<small>jump</small></button>
+      </div>
+    </div>
   </div>
 </section>
-
-
-
 <script>
 "use strict";
 // ---- Setup ----
 const $ = id => document.getElementById(id);
-const player = $("player"), canvas = $("screen"), ctx = canvas.getContext("2d");
+const player = $("player"), canvas = $("screen"), ctx = canvas.getContext("2d"), streamEl = $("stream");
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const params = new URLSearchParams(location.search);
 if (params.get("code")) store.set("mkds-code", params.get("code"));
-// The game's websocket. Run locally (python -m deploy.modal_app), the same server serves both
-// the page and /ws. Hosted elsewhere (any static host), set MODAL_PLAY_URL to your Modal
-// deployment's "play" endpoint, which `modal deploy deploy/modal_app.py` prints; ?play=<url> overrides it.
-const MODAL_PLAY_URL = "wss://YOUR-WORKSPACE--mkds-wm-play.modal.run/ws";
-// Local and private/CGNAT addresses only (whole hostnames: "10.evil.com" is not 10.x,
-// and only RFC 6598 100.64.0.0/10 is Tailscale/CGNAT, not all of 100.0.0.0/8).
-const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|192\.168(\.\d{1,3}){2}|\[::1\])$/;
-// ?play=<url> may only point at a local server or this deployment's own: the page sends it the
-// saved access code, so a link must not be able to send that anywhere else.
+// Hosted backend: Reactor WebRTC (aap/mkds-wm) via /api/reactor-token/ and /api/reactor-status/.
+// Local dev (`python -m deploy.modal_app`), `?play=ws://...`, or `?backend=modal`: WebSocket.
+const REACTOR_MODEL = "your-org/mkds-wm";  // set to your Reactor project slug
+const REACTOR_KEYS = ["up", "down", "left", "right", "drift", "item"];
+const MODAL_PLAY_URL = "";  // optional: set to your Modal play /ws URL
+const MODAL_STATUS_URL = "";  // optional: set to your Modal status URL
+// Local and private-network addresses only (whole hostnames: "10.evil.com" is not 10.x).
+const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|100(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|\[::1\])$/;
 const playParam = (() => {
   try { const u = new URL(params.get("play")); return /^wss?:$/.test(u.protocol) && (LOCAL_HOST.test(u.hostname) || u.href === MODAL_PLAY_URL) ? u.href : null; }
   catch (e) { return null; }
 })();
+const USE_REACTOR = REACTOR_MODEL !== "your-org/mkds-wm" && params.get("backend") !== "modal" && (params.get("backend") === "reactor" || (!playParam && !LOCAL_HOST.test(location.hostname)));
 const PLAY_URL = playParam || (LOCAL_HOST.test(location.hostname)
   ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"
   : MODAL_PLAY_URL);
+const STATUS_URL = USE_REACTOR ? "/api/reactor-status/" : (PLAY_URL === MODAL_PLAY_URL ? MODAL_STATUS_URL : null);
 const touch = matchMedia("(pointer:coarse)").matches;
 let META = null;
 const sel = { track: store.get("mkds-track") || "yoshi_falls", kart: store.get("mkds-kart") || "mario_1" };
@@ -262,22 +345,28 @@ const gameOf = t => t.game || "mkds";
 const tracksOf = g => META.tracks.filter(t => gameOf(t) === g);
 const trackOf = id => tracksOf("mkds").find(t => t.id === id) || tracksOf("mkds")[0];
 
-// ---- Games: everything that differs between world models (one here: Mario Kart DS) ----
+// ---- Games: everything that differs between the two world models ----
 const GAMES = {
   mkds: { title: "Mario Kart World Model", doc: "Mario Kart World Model",
           tagline: "A playable world model of Mario&nbsp;Kart&nbsp;DS, trained on a single Nvidia RTX&nbsp;6000&nbsp;Ada",
           lead: "A 130M parameter diffusion transformer trained using diffusion forcing to generate each frame in real-time. Trained on 25 hours of bot driving per course.",
           aspect: "4/3", h: 480, nKeys: 6,  // up(A) down(B) left right drift(R) item(L)
           keymap: { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, " ": 4, x: 5, X: 5 } },
+  sm64: { title: "SM64-WM", doc: "SM64-WM: a playable world model of Super Mario 64",
+          tagline: "A playable world model of Super&nbsp;Mario&nbsp;64, trained on a single GPU",
+          lead: "No game is running: a neural network dreams every frame from the buttons you press. Trained on ~24 hours of a bot running, jumping and swimming around Castle Grounds.",
+          aspect: "640/448", h: 448, nKeys: 9,  // up down left right A B Z C-left C-right
+          keymap: { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, " ": 4, x: 5, X: 5, z: 6, Z: 6, q: 7, Q: 7, e: 8, E: 8 } },
 };
 let game = params.get("game") || store.get("wm-game") || "mkds";
 const G = () => GAMES[game];
 const current = () => game === "mkds" ? trackOf(sel.track) : tracksOf(game)[0];
 function setGame(g) {
   if (!GAMES[g] || !tracksOf(g).length) g = "mkds";
-  if (session.ws) stop();
+  if (session.ws || session.reactor) stop();
   game = g; store.set("wm-game", g);
   const G_ = G(), ts = tracksOf(g);
+  document.querySelectorAll("#games button").forEach(b => b.setAttribute("aria-pressed", b.dataset.game === g));
   $("title").textContent = G_.title; document.title = G_.doc;
   $("tagline").innerHTML = G_.tagline; $("lead").innerHTML = G_.lead;
   if (g === "mkds") {
@@ -293,8 +382,9 @@ function setGame(g) {
   document.querySelectorAll(".touch, .kbd").forEach(el => el.classList.toggle("off", el.dataset.game !== g));
   player.style.setProperty("--aspect", G_.aspect); canvas.height = G_.h;
   held.fill(0); previewIndex = 0; preview.poster = "assets/previews/" + ts[0].id + ".jpg";
-  $("bar").hidden = true; show("home"); nextPreview();
+  $("livestrip").hidden = $("bar").hidden = true; show("home"); nextPreview();
 }
+document.querySelectorAll("#games button").forEach(b => b.onclick = () => setGame(b.dataset.game));
 const kartName = k => META.characters[k.split("_")[0]] + (k.endsWith("_2") ? " · Standard kart" : "");
 
 // ---- Preview: the model's own dreams of each course, one after the other ----
@@ -322,13 +412,15 @@ function show(which) {
   if ((which === "home" || which === "choose") && META) drawHome();
   ["home", "choose", "picker", "codebox", "status"].forEach(id => $(id).hidden = id !== which);
   const racing = which === null;
-  canvas.hidden = !(racing || which === "status" || which === "codebox") || !session.started;
-  preview.hidden = $("scan").hidden = !canvas.hidden;
+  const usingVideo = USE_REACTOR && !session.useWs;
+  const showGame = (racing || which === "status" || which === "codebox") && (usingVideo ? !!streamEl.srcObject : session.started);
+  canvas.hidden = !(showGame && !usingVideo);
+  streamEl.hidden = !(showGame && usingVideo);
+  preview.hidden = $("scan").hidden = showGame;
   if (!preview.hidden && preview.paused) preview.play().catch(() => {});
 }
-function status(text, { busy = false, buttons = false, html = false } = {}) {
-  if (html) $("statusText").innerHTML = text; else $("statusText").textContent = text;
-  $("spin").hidden = !busy; $("statusBtns").hidden = !buttons; show("status");
+function status(text, { busy = false, buttons = false, cancel = false } = {}) {
+  $("statusText").innerHTML = text; $("spin").hidden = !busy; $("cancelWait").hidden = !cancel; $("statusBtns").hidden = !buttons; show("status");
 }
 
 // ---- Picker ----
@@ -355,11 +447,58 @@ $("chooseBack").onclick = () => show("home");
 // ---- Keys: held by the player; auto gas holds A unless braking ----
 const held = [0, 0, 0, 0, 0, 0, 0, 0, 0];  // as many as the game with the most (GAMES[*].nKeys)
 let autoGas = store.get("mkds-autogas") ? store.get("mkds-autogas") === "on" : touch;
-let lastSent = "", lastInput = Date.now();
+let lastSent = "", lastInput = Date.now(), lastReactorKeys = [0, 0, 0, 0, 0, 0];
 function keys() { const k = held.slice(0, G().nKeys); if (game === "mkds" && autoGas && !held[1]) k[0] = 1; return k; }
+const KEY_GLYPHS = {
+  mkds: ["▲", "▼", "◀", "▶", "R", "L"],
+  sm64: ["▲", "▼", "◀", "▶", "A", "B", "Z", "C◀", "C▶"],
+};
+function renderLivePipe(k) {
+  const el = $("livePipe");
+  if (!el) return;
+  const glyphs = KEY_GLYPHS[game] || KEY_GLYPHS.mkds;
+  const active = [];
+  for (let i = 0; i < glyphs.length && i < k.length; i++) {
+    if (k[i]) active.push(`<span class="k">${glyphs[i]}</span>`);
+  }
+  el.innerHTML = (active.length ? active.join("") : '<span class="k idle">idle</span>') + " → frame";
+}
+function renderLiveStrip() {
+  const el = $("liveMeta");
+  if (!el) return;
+  const parts = [`frame ${session.frames.toLocaleString()}`, `${Math.round(session.fps || 15)} fps`];
+  if (USE_REACTOR && !session.useWs && session.rtt > 0) parts.push(`${Math.round(session.rtt)} ms`);
+  el.textContent = parts.join(" · ");
+}
+function startVideoFrameCounter() {
+  if (session.vfcId && streamEl.cancelVideoFrameCallback) {
+    try { streamEl.cancelVideoFrameCallback(session.vfcId); } catch (e) {}
+    session.vfcId = null;
+  }
+  if (!streamEl.requestVideoFrameCallback) return;
+  const onFrame = () => {
+    session.vfcId = null;
+    if (!session.racing || !session.reactor) return;
+    session.frames++;
+    renderLiveStrip();
+    session.vfcId = streamEl.requestVideoFrameCallback(onFrame);
+  };
+  session.vfcId = streamEl.requestVideoFrameCallback(onFrame);
+}
 function sendKeys() {
   const k = keys(), s = k.join("");
   document.querySelectorAll(".pad [data-key], .kbd [data-key]").forEach(b => b.classList.toggle("on", !!k[+b.dataset.key]));
+  renderLivePipe(k);
+  if (session.reactor && session.reactorReady) {
+    for (let i = 0; i < REACTOR_KEYS.length; i++) {
+      const want = k[i] ? 1 : 0;
+      if (want !== lastReactorKeys[i]) {
+        lastReactorKeys[i] = want;
+        session.reactor.sendCommand("set_key_state", { key: REACTOR_KEYS[i], pressed: !!want });
+      }
+    }
+    return;
+  }
   if (s !== lastSent && session.ws && session.ws.readyState === 1) { lastSent = s; session.ws.send(JSON.stringify({ keys: k })); }
 }
 function setKey(i, on) { held[i] = on ? 1 : 0; lastInput = Date.now(); sendKeys(); }
@@ -397,21 +536,487 @@ document.querySelectorAll(".pad [data-key]").forEach(b => {
 });
 addEventListener("contextmenu", e => { if (e.target.closest(".touch")) e.preventDefault(); });
 
+// SM64 touch: an 8-way stick (directions relative to the camera, as in the game).
+const stick = $("stick"), nub = $("nub");
+function tilt(e) {
+  const r = stick.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy), k = d < r.width * 0.12 ? -1 : Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7;  // 0 = right, 2 = down
+  const want = [k === 5 || k === 6 || k === 7, k === 1 || k === 2 || k === 3, k === 3 || k === 4 || k === 5, k === 7 || k === 0 || k === 1];
+  want.forEach((on, i) => held[i] = on ? 1 : 0); lastInput = Date.now();
+  const s = Math.min(d, r.width * 0.3) / (d || 1);
+  nub.style.transform = `translate(${dx * s}px, ${dy * s}px)`; stick.classList.toggle("on", k >= 0); sendKeys();
+}
+stick.addEventListener("pointerdown", e => { e.preventDefault(); stick.setPointerCapture(e.pointerId); tilt(e); });
+stick.addEventListener("pointermove", e => { if (stick.hasPointerCapture(e.pointerId)) tilt(e); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => stick.addEventListener(t, () => {
+  held[0] = held[1] = held[2] = held[3] = 0; nub.style.transform = ""; stick.classList.remove("on"); sendKeys(); }));
 
 
-// ---- The race: a websocket to the GPU; frames in, keys out ----
-const session = { ws: null, racing: false, started: false, paused: false, frames: 0, t0: 0 };
+// ---- Live GPU / queue status ----
+const queueState = { data: null, at: 0 };
+const waitState = {
+  start: 0, tick: null, poll: null, retryTimer: null, canceled: false, cold: true,
+  reactorStatus: "connecting", waitingForSlot: false, connecting: false,
+  attempt: 0, cooldownUntil: 0, observedLimit: 0,
+  ticketId: null, position: 0, queueTotal: 0,
+};
+const fmtElapsed = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec) % 60).padStart(2, "0")}`;
+function makeTicketId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+}
+function leaveReactorQueue(id, useBeacon = false) {
+  if (!id) return;
+  const payload = JSON.stringify({ action: "leave", id });
+  if (useBeacon && navigator.sendBeacon) {
+    try {
+      navigator.sendBeacon("/api/reactor-queue/", new Blob([payload], { type: "application/json" }));
+      return;
+    } catch (e) {}
+  }
+  fetch("/api/reactor-queue/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+    keepalive: true,
+  }).catch(() => {});
+}
+function releaseReactorGrant(id) {
+  if (!id) return Promise.resolve();
+  return fetch("/api/reactor-queue/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "release", id }),
+  }).catch(() => {});
+}
+function renderQueueBadges() {
+  const s = queueState.data;
+  const els = [$("homequeue"), $("choosesub")];
+  if (!s) { els.forEach(el => { el.innerHTML = ""; el.classList.remove("busy"); }); return; }
+  const unit = USE_REACTOR ? "slots" : "GPUs";
+  const full = s.active >= s.capacity && s.headroom === 0;
+  const queued = full || s.queued > (USE_REACTOR ? 0 : 2);
+  let html = "";
+  if (queued) {
+    const capText = s.active >= s.capacity ? `All ${s.capacity} ${unit} in use` : `${s.active} of ${s.capacity} ${unit} in use`;
+    const qText = s.queued > 0 ? `${s.queued} waiting in queue` : "short wait";
+    html = `<span class="qdot"></span><span>${capText} · ${qText}</span>`;
+  } else if (s.active > 0) {
+    html = `<span class="qdot"></span><span>${s.active} of ${s.capacity} ${unit} in use · no wait</span>`;
+  }
+  els.forEach(el => { el.innerHTML = html; el.classList.toggle("busy", queued); });
+}
+async function fetchQueueStatus() {
+  if (!STATUS_URL) return;
+  try {
+    const r = await fetch(STATUS_URL, { cache: "no-store" });
+    if (!r.ok) return;
+    const data = await r.json();
+    queueState.data = data;
+    queueState.at = Date.now();
+    renderQueueBadges();
+    if (waitState.tick) renderWait();
+  } catch (e) {}
+}
+function renderWait() {
+  const elapsed = Math.max(0, (Date.now() - waitState.start) / 1000);
+  const t = fmtElapsed(elapsed);
+  const s = queueState.data;
+  const unit = USE_REACTOR ? "slots" : "GPUs";
+  const capN = s ? (waitState.observedLimit ? Math.min(s.capacity, waitState.observedLimit) : s.capacity) : waitState.observedLimit;
+  const full = (s && (s.active >= capN || s.headroom === 0)) || waitState.waitingForSlot;
+  const hasPos = USE_REACTOR && waitState.position > 0 && !waitState.connecting;
+  const inQueue = USE_REACTOR
+    ? (hasPos || waitState.waitingForSlot || (full && !waitState.connecting) || elapsed >= 6)
+    : (s ? (full || (s.queued > 0 && (s.active >= s.capacity || elapsed >= 25))) : elapsed >= 25);
+  if (inQueue) {
+    let title = "In queue for a GPU";
+    if (hasPos) {
+      const posText = waitState.queueTotal > 1 ? `#${waitState.position} of ${waitState.queueTotal}` : `#${waitState.position}`;
+      title = `In queue for a GPU · ${posText}`;
+    } else if (s && s.queued > 0) {
+      title = `In queue for a GPU · ${s.queued} waiting`;
+    }
+    const cap = full || hasPos
+      ? (capN ? `All ${capN} ${unit} are in use` : `All ${unit} are busy`)
+      : (s ? `${s.active} of ${capN} ${unit} in use` : `All ${unit} are busy`);
+    status(`<b>${title}</b><br><span class="sub">${cap} · ${t}. Keep this tab open.</span>`, { busy: true, cancel: true });
+  } else if (USE_REACTOR) {
+    status(`<b>Connecting to GPU…</b><br><span class="sub">${t}</span>`, { busy: true, cancel: true });
+  } else if (s && s.headroom > 0 && elapsed < 5) {
+    status(`<b>Connecting…</b>`, { busy: true, cancel: true });
+  } else {
+    status(`<b>${waitState.cold ? "Starting a GPU" : "Connecting…"}</b><br><span class="sub">Usually ~25 s · ${t}</span>`, { busy: true, cancel: true });
+  }
+}
+function stopWait(useBeacon = false) {
+  clearInterval(waitState.tick); waitState.tick = null;
+  clearInterval(waitState.poll); waitState.poll = null;
+  clearTimeout(waitState.retryTimer); waitState.retryTimer = null;
+  if (waitState.ticketId) {
+    const tid = waitState.ticketId;
+    waitState.ticketId = null;
+    leaveReactorQueue(tid, useBeacon);
+  }
+  waitState.waitingForSlot = false;
+  waitState.connecting = false;
+  waitState.position = 0;
+  waitState.queueTotal = 0;
+  $("cancelWait").hidden = true;
+}
+
+// ---- Reactor WebRTC auth + session ----
+let reactorSdkPromise = null;
+let cachedJwt = { jwt: null, expiresAt: 0 };
+async function getReactorJwt() {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedJwt.jwt && cachedJwt.expiresAt - now > 60) return cachedJwt.jwt;
+  const r = await fetch("/api/reactor-token/", { cache: "no-store" });
+  if (!r.ok) throw new Error(`token ${r.status}`);
+  const data = await r.json();
+  cachedJwt = { jwt: data.jwt, expiresAt: data.expires_at || (now + 3000) };
+  return data.jwt;
+}
+
+// ---- The race: Reactor WebRTC (hosted) or WebSocket (local); frames in, keys out ----
+const session = { ws: null, reactor: null, reactorReady: false, useWs: false, racing: false, started: false, paused: false, frames: 0, fps: 15, rtt: 0, vfcId: null, t0: 0, stepTrained: 100000 };
 function start() {
   if (game === "mkds" && !trackOf(sel.track).karts.includes(sel.kart)) sel.kart = "mario_1";
   if (game === "mkds") { store.set("mkds-track", sel.track); store.set("mkds-kart", sel.kart); }
   connect();
 }
-function connect(retry = 0) {
+function enterRaceUI() {
+  if (session.racing) return;
+  stopWait();
+  session.racing = session.started = session.warm = true;
+  session.t0 = Date.now();
+  session.frames = Math.max(1, session.frames);
+  session.fps = 15;
+  session.rtt = 0;
+  document.body.classList.add("playing");
+  $("livestrip").hidden = $("bar").hidden = false;
+  $("hud").hidden = true;
+  $("where").textContent = game === "mkds" ? trackOf(sel.track).name + " · " + kartName(sel.kart) : current().name + " · Mario";
+  renderLiveStrip();
+  renderLivePipe(keys());
+  if (USE_REACTOR && !session.useWs) startVideoFrameCounter();
+  show(null);
+  if (touch) player.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function connectReactor(waitStart = 0) {
+  const prevWaitStart = waitStart || Date.now();
   stop();
   session.paused = false; session.frames = 0;
-  const cold = !session.warm;
-  status(cold ? "Starting the GPU…<br><span class='sub'>The model wakes up when someone presses Play. The first race can take up to a minute to begin.</span>"
-              : "Connecting…", { busy: true, html: true });
+  waitState.canceled = false;
+  waitState.start = prevWaitStart;
+  waitState.cold = !session.warm;
+  waitState.reactorStatus = "connecting";
+  waitState.waitingForSlot = false;
+  waitState.connecting = false;
+  waitState.attempt = 0;
+  waitState.cooldownUntil = 0;
+  waitState.position = 0;
+  waitState.queueTotal = 0;
+  waitState.ticketId = makeTicketId();
+  renderWait();
+  waitState.tick = setInterval(renderWait, 1000);
+
+  try {
+    reactorSdkPromise = reactorSdkPromise || import("./assets/reactor-sdk.mjs");
+    await reactorSdkPromise;
+  } catch (e) {
+    console.warn("[reactor] SDK load failed:", e);
+    if (!waitState.canceled) end("Couldn't load the player SDK. Try refreshing.");
+    return;
+  }
+  if (waitState.canceled) return;
+
+  pollReactorQueue("join");
+}
+async function pollReactorQueue(action = "poll") {
+  const tid = waitState.ticketId;
+  if (!tid || waitState.canceled || session.racing || waitState.connecting) return;
+  clearTimeout(waitState.retryTimer); waitState.retryTimer = null;
+
+  const waitCooldown = waitState.cooldownUntil - Date.now();
+  if (waitCooldown > 0) {
+    waitState.retryTimer = setTimeout(() => pollReactorQueue("poll"), waitCooldown);
+    return;
+  }
+
+  try {
+    const r = await fetch("/api/reactor-queue/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, id: tid, supportsLocal: true }),
+      cache: "no-store",
+    });
+    if (waitState.ticketId !== tid || waitState.canceled || session.racing) return;
+    if (!r.ok) throw new Error(`queue ${r.status}`);
+    const q = await r.json();
+    queueState.data = {
+      active: q.active,
+      capacity: q.capacity,
+      gpu_slots: q.gpu_slots,
+      queued: q.queued,
+      headroom: q.headroom,
+    };
+    queueState.at = Date.now();
+    renderQueueBadges();
+
+    if (q.admit) {
+      waitState.waitingForSlot = false;
+      waitState.position = 0;
+      waitState.queueTotal = q.total || 0;
+      renderWait();
+      if (q.backend === "local" && q.wsUrl && q.token && /^wss:\/\/[a-z0-9-]+\.trycloudflare\.com\/ws$/i.test(q.wsUrl)) {
+        tryConnectLocalWs(q.wsUrl, q.token);
+      } else {
+        tryConnectReactor();
+      }
+      return;
+    }
+
+    waitState.waitingForSlot = true;
+    waitState.reactorStatus = "waiting";
+    waitState.position = q.position || 0;
+    waitState.queueTotal = q.total || q.queued || 0;
+    renderWait();
+
+    const waited = (Date.now() - waitState.start) / 1000;
+    if (waited >= 900) {
+      end("<b>All GPU slots are still busy.</b><br><span class='sub'>Press Play again to rejoin the queue.</span>");
+      return;
+    }
+    waitState.retryTimer = setTimeout(() => pollReactorQueue("poll"), 4000);
+  } catch (e) {
+    console.warn("[reactor] queue check failed:", e);
+    if (waitState.ticketId !== tid || waitState.canceled || session.racing) return;
+    // Fallback if queue endpoint blips: try connecting directly on first attempt, else retry queue poll.
+    if (action === "join" && waitState.attempt === 0) {
+      tryConnectReactor();
+    } else {
+      waitState.retryTimer = setTimeout(() => pollReactorQueue("poll"), 4000);
+    }
+  }
+}
+async function tryConnectLocalWs(wsUrl, token) {
+  const tid = waitState.ticketId;
+  if (waitState.canceled || session.racing || waitState.connecting) return;
+  clearTimeout(waitState.retryTimer); waitState.retryTimer = null;
+
+  waitState.connecting = true;
+  waitState.waitingForSlot = false;
+  session.useWs = true;
+  const ws = new WebSocket(`${wsUrl}?token=${encodeURIComponent(token)}`);
+  session.ws = ws;
+  ws.binaryType = "blob";
+
+  const failTimer = setTimeout(() => {
+    if (session.ws === ws && !session.racing) {
+      try { ws.close(); } catch (e) {}
+    }
+  }, 10000);
+
+  ws.onopen = () => {
+    if (session.ws !== ws || waitState.canceled) { try { ws.close(); } catch (e) {} return; }
+    const kart = game === "mkds" ? sel.track + "." + sel.kart : current().id;
+    ws.send(JSON.stringify({ code: "", kart }));
+    window.posthog?.capture?.("play_started", { course: kart.split(".")[0], kart, backend: "local" });
+    lastSent = ""; lastInput = Date.now(); sendKeys();
+  };
+  ws.onmessage = async e => {
+    if (session.ws !== ws || waitState.canceled) return;
+    if (typeof e.data === "string") {
+      const m = JSON.parse(e.data);
+      if (m.error === "idle") { pause(); return; }
+      if (m.error) { end(m.error); return; }
+      if (typeof m.fps === "number") { session.fps = m.fps; renderLiveStrip(); }
+      return;
+    }
+    const img = await (ws.decoding = (ws.decoding || Promise.resolve()).then(() => createImageBitmap(e.data)));
+    if (session.ws !== ws || waitState.canceled) { img.close(); return; }
+    clearTimeout(failTimer);
+    waitState.connecting = false;
+    session.frames++;
+    renderLiveStrip();
+    if (session.racing) { playout.add(img); return; }
+    draw(img);
+    enterRaceUI();
+  };
+  ws.onclose = async () => {
+    clearTimeout(failTimer);
+    if (session.ws !== ws) return;
+    session.ws = null;
+    waitState.connecting = false;
+    if (waitState.canceled) return;
+    if (session.racing) {
+      end("The connection dropped.");
+      return;
+    }
+    session.useWs = false;
+    if (tid && waitState.ticketId === tid) {
+      await releaseReactorGrant(tid);
+      if (!waitState.canceled && !session.racing) {
+        waitState.attempt++;
+        waitState.waitingForSlot = true;
+        waitState.cooldownUntil = Date.now() + 1500;
+        renderWait();
+        waitState.retryTimer = setTimeout(() => {
+          if (!waitState.canceled && !session.racing && !waitState.connecting) pollReactorQueue("poll");
+        }, 1500);
+      }
+    }
+  };
+}
+async function tryConnectReactor() {
+  const tid = waitState.ticketId;
+  if (waitState.canceled || session.racing || waitState.connecting) return;
+  clearTimeout(waitState.retryTimer); waitState.retryTimer = null;
+  session.useWs = false;
+
+  const { Reactor } = await reactorSdkPromise;
+  if (waitState.canceled || session.racing || waitState.connecting) return;
+
+  waitState.connecting = true;
+  waitState.waitingForSlot = false;
+  const reactor = new Reactor({
+    modelName: REACTOR_MODEL,
+    modelTracks: [{ name: "main_video", kind: "video", direction: "recvonly" }],
+  });
+  session.reactor = reactor;
+  session.reactorReady = false;
+  lastReactorKeys = [0, 0, 0, 0, 0, 0];
+
+  reactor.on("statusChanged", st => {
+    if (session.reactor !== reactor || waitState.canceled) return;
+    waitState.reactorStatus = st;
+    if (st === "disconnected" && session.racing) {
+      end("The race ended. Press Play again to keep driving.");
+    } else if (!session.racing && st !== "ready") {
+      renderWait();
+    }
+  });
+
+  reactor.on("trackReceived", (name, track, stream) => {
+    if (session.reactor !== reactor || waitState.canceled) return;
+    streamEl.srcObject = stream;
+    streamEl.play().catch(() => {});
+    const onLive = () => {
+      if (session.reactor !== reactor || waitState.canceled) return;
+      enterRaceUI();
+    };
+    if (streamEl.readyState >= 2) onLive();
+    else {
+      streamEl.addEventListener("loadeddata", onLive, { once: true });
+      streamEl.addEventListener("playing", onLive, { once: true });
+      setTimeout(onLive, 500);
+    }
+  });
+
+  reactor.on("message", raw => {
+    if (session.reactor !== reactor) return;
+    const d = raw && raw.data ? raw.data : raw;
+    if (d && typeof d.step_trained === "number") session.stepTrained = d.step_trained;
+  });
+
+  reactor.on("statsUpdate", stats => {
+    if (session.reactor !== reactor || !session.racing) return;
+    session.fps = Math.round(stats.framesPerSecond || 15);
+    session.rtt = Math.round(stats.rtt || 0);
+    if (!streamEl.requestVideoFrameCallback && typeof stats.framesDecoded === "number") {
+      session.frames = Math.max(session.frames, stats.framesDecoded);
+    }
+    renderLiveStrip();
+  });
+
+  // Never tear down the session on transient/command errors; connect() itself rejects on fatal failures.
+  reactor.on("error", err => {
+    if (session.reactor !== reactor) return;
+    console.warn("[reactor]", err && err.operation, err && err.code, err && err.message);
+  });
+
+  try {
+    await reactor.connect(() => getReactorJwt(), { maxAttempts: 12 });
+    waitState.connecting = false;
+    if (session.reactor !== reactor || waitState.canceled) {
+      try { reactor.disconnect(false); } catch (e) {}
+      return;
+    }
+    waitState.observedLimit = 0;
+    session.reactorReady = true;
+    const track = sel.track;
+    if (track !== "yoshi_falls") {
+      await reactor.sendCommand("set_track", { track });
+    }
+    if (session.reactor !== reactor || waitState.canceled) return;
+    lastInput = Date.now();
+    lastReactorKeys = [0, 0, 0, 0, 0, 0];
+    sendKeys();
+    window.posthog?.capture?.("play_started", { course: track, kart: track + "." + sel.kart, backend: "reactor" });
+    // Safety net: if trackReceived already attached stream before connect() resolved, ensure UI enters race.
+    if (streamEl.srcObject) enterRaceUI();
+  } catch (e) {
+    waitState.connecting = false;
+    console.warn("[reactor] connect failed:", e);
+    if (session.reactor !== reactor || waitState.canceled || session.racing) return;
+    try { reactor.disconnect(false); } catch (_) {}
+    session.reactor = null;
+
+    const rawMsg = String((e && e.message) || e || "");
+    const isConcurrentQuota = /concurrent_sessions/i.test(rawMsg);
+    const isQuota = isConcurrentQuota || /quota_exceeded|sessions_per_minute|rate_limit|no available capacity|\b429\b/i.test(rawMsg);
+    if (isConcurrentQuota) {
+      const lim = rawMsg.match(/"limit"\s*:\s*(\d+)/);
+      if (lim) waitState.observedLimit = Number(lim[1]);
+    }
+    const retrySec = rawMsg.match(/"retry_after_seconds"\s*:\s*([\d.]+)/);
+
+    // Release our admission grant while keeping our original FIFO spot (#1) in Redis.
+    if (tid && waitState.ticketId === tid) {
+      await releaseReactorGrant(tid);
+    }
+    if (waitState.canceled || session.racing) return;
+
+    const waited = (Date.now() - waitState.start) / 1000;
+    const s = queueState.data;
+    const atCap = !!(s && (s.headroom === 0 || (waitState.observedLimit && s.active >= waitState.observedLimit)));
+    const queueLike = isQuota || atCap || (s && s.queued > 0) || /wait|queue|capacity|503|timeout|attempt|orphan|busy/i.test(rawMsg);
+    const maxWait = queueLike ? 900 : 180;
+
+    if (waited < maxWait && (queueLike || waitState.attempt < 2)) {
+      waitState.attempt++;
+      waitState.reactorStatus = "waiting";
+      waitState.waitingForSlot = true;
+      const baseCooldown = isQuota
+        ? Math.max(4000, retrySec ? Math.ceil(Number(retrySec[1]) * 1000) : 4000) + Math.random() * 1500
+        : 2500;
+      waitState.cooldownUntil = Date.now() + baseCooldown;
+      renderWait();
+      waitState.retryTimer = setTimeout(() => {
+        if (!waitState.canceled && !session.racing && !waitState.connecting) pollReactorQueue("poll");
+      }, baseCooldown);
+    } else if (queueLike) {
+      end("<b>All GPU slots are busy right now.</b><br><span class='sub'>Press Play again to rejoin the queue.</span>");
+    } else {
+      end("Couldn't reach the GPU. Try again in a moment.");
+    }
+  }
+}
+function connect(retry = 0, waitStart = 0) {
+  if (USE_REACTOR) { connectReactor(waitStart); return; }
+  stop();
+  session.paused = false; session.frames = 0;
+  waitState.canceled = false;
+  waitState.start = waitStart || Date.now();
+  waitState.cold = !session.warm;
+  const cold = waitState.cold;
+  renderWait();
+  waitState.tick = setInterval(renderWait, 1000);
+  if (STATUS_URL) {
+    fetchQueueStatus();
+    waitState.poll = setInterval(fetchQueueStatus, 3000);
+  }
   const ws = new WebSocket(PLAY_URL);
   session.ws = ws; ws.binaryType = "blob";
   ws.onopen = () => {
@@ -429,31 +1034,29 @@ function connect(retry = 0) {
       if (m.error === "code") { session.warm = true; askCode(!!store.get("mkds-code")); return; }
       if (m.error === "idle") { pause(); return; }
       if (m.error) { end(m.error); return; }
-      $("hud").textContent = m.fps.toFixed(0) + " fps · step " + m.step.toLocaleString() + " · buffer " + ($("hud").dataset.buffer || 0) + " ms";
+      session.fps = m.fps;
+      renderLiveStrip();
       return;
     }
     // Decode one frame after another: decodes started together can finish in any order, and a
     // clump of frames from the network would then be shown shuffled (worst while steering).
     const img = await (ws.decoding = (ws.decoding || Promise.resolve()).then(() => createImageBitmap(e.data)));
     if (session.ws !== ws) { img.close(); return; }
+    session.frames++;
+    renderLiveStrip();
     if (session.racing) { playout.add(img); return; }
     draw(img);  // the first frame shows at once
-    if (!session.racing) {
-      session.racing = session.started = session.warm = true;
-      document.body.classList.add("playing");
-      $("bar").hidden = $("hud").hidden = false;
-      $("where").textContent = game === "mkds" ? trackOf(sel.track).name + " · " + kartName(sel.kart) : current().name + " · Mario";
-      show(null);
-      if (touch) player.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    enterRaceUI();
   };
   ws.onclose = () => {
-    if (session.ws !== ws) return;
+    if (session.ws !== ws || waitState.canceled) return;
     if (session.racing) end("The connection dropped.");
-    // Closed before the first frame: often the GPU container changing over (a redeploy, a cold
-    // start). Try again quietly a couple of times before giving up.
+    // Closed before the first frame: quick drops (< 10 s) are often a container rollover, so retry
+    // quietly; longer drops mean the queue timed out — tell the player instead of looping silently.
     else if (!session.paused && $("codebox").hidden) {
-      if (retry < 2) setTimeout(() => { if (session.ws === ws) connect(retry + 1); }, 2000);
+      const waited = (Date.now() - waitState.start) / 1000;
+      if (retry < 2 && waited < 10) setTimeout(() => { if (session.ws === ws) connect(retry + 1, waitState.start); }, 2000);
+      else if (waited >= 10) end("<b>Connection timed out while waiting for a GPU.</b><br><span class='sub'>All GPUs were busy. Press Play again to rejoin the queue.</span>");
       else end("Couldn't reach the GPU. Try again in a moment.");
     }
   };
@@ -502,19 +1105,57 @@ const playout = {
 };
 (function loop(now) { playout.tick(now); requestAnimationFrame(loop); })(performance.now());
 
-function stop() {
+function stop(useBeacon = false) {
+  stopWait(useBeacon);
+  if (session.vfcId && streamEl.cancelVideoFrameCallback) {
+    try { streamEl.cancelVideoFrameCallback(session.vfcId); } catch (e) {}
+    session.vfcId = null;
+  }
   playout.clear();
-  const ws = session.ws; session.ws = null; session.racing = false;
+  if (session.racing && session.reactor && session.t0) {
+    window.posthog?.capture?.("race_ended", {
+      course: sel.track, seconds: Math.round((Date.now() - session.t0) / 100) / 10, backend: "reactor"
+    });
+  }
+  const ws = session.ws; session.ws = null;
+  const r = session.reactor; session.reactor = null; session.reactorReady = false;
+  session.useWs = false;
+  session.racing = false;
+  $("livestrip").hidden = true;
   if (ws) ws.close();
+  if (r) { try { r.disconnect(false); } catch (e) {} }
+  if (streamEl.srcObject) streamEl.srcObject = null;
+  lastReactorKeys = [0, 0, 0, 0, 0, 0];
   held.fill(0); document.body.classList.remove("playing");
 }
 function end(text) { stop(); status(text, { buttons: true }); }
-function pause() { stop(); session.paused = true; status("Paused after a minute without input.<br><span class='sub'>Press any key or tap Play again to keep " + (game === "mkds" ? "driving" : "playing") + ". (It frees the GPU in the meantime.)</span>", { buttons: true, html: true }); }
+function pause() { stop(); session.paused = true; status("Paused after 30 seconds without input.<br><span class='sub'>Press any key or tap Play again to keep " + (game === "mkds" ? "driving" : "playing") + ". (It frees the GPU in the meantime.)</span>", { buttons: true }); }
 function resume() { if (!session.racing) connect(); else show(null); }
-function command(cmd) { if (session.ws && session.ws.readyState === 1) session.ws.send(JSON.stringify({ cmd })); }
-function openPicker() { stop(); $("bar").hidden = true; if (game !== "mkds") { show("home"); return; } drawPicker(); show("picker"); }
+function command(cmd) {
+  if (session.reactor && session.reactorReady) {
+    if (cmd === "restart") {
+      session.frames = 0; renderLiveStrip();
+      session.reactor.sendCommand("reset").then(() => {
+        if (session.reactorReady) { lastReactorKeys = [0, 0, 0, 0, 0, 0]; sendKeys(); }
+      });
+    } else if (cmd.startsWith("kart:")) {
+      const track = cmd.slice(5).split(".")[0];
+      session.frames = 0; renderLiveStrip();
+      session.reactor.sendCommand("set_track", { track }).then(() => {
+        if (session.reactorReady) { lastReactorKeys = [0, 0, 0, 0, 0, 0]; sendKeys(); }
+      });
+    }
+    return;
+  }
+  if (session.ws && session.ws.readyState === 1) {
+    if (cmd === "restart" || cmd.startsWith("kart:")) { session.frames = 0; renderLiveStrip(); }
+    session.ws.send(JSON.stringify({ cmd }));
+  }
+}
+function openPicker() { stop(); $("livestrip").hidden = $("bar").hidden = true; if (game !== "mkds") { show("home"); return; } drawPicker(); show("picker"); }
 $("again").onclick = () => connect();  // (not connect as the handler: it would get the event as `retry`)
-$("toHome").onclick = () => { $("bar").hidden = true; show("home"); };
+$("cancelWait").onclick = () => { waitState.canceled = true; stop(); $("livestrip").hidden = $("bar").hidden = true; show(game === "mkds" && tracksOf("mkds").length > 1 ? "choose" : "home"); fetchQueueStatus(); };
+$("toHome").onclick = () => { $("livestrip").hidden = $("bar").hidden = true; show("home"); fetchQueueStatus(); };
 $("restart").onclick = e => { command("restart"); e.currentTarget.blur(); };
 $("change").onclick = e => { openPicker(); e.currentTarget.blur(); };
 $("full").onclick = e => { (document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen?.())?.catch?.(() => {}); e.currentTarget.blur(); };
@@ -526,14 +1167,18 @@ function askCode(wrong) {
 $("codeform").onsubmit = e => { e.preventDefault(); store.set("mkds-code", $("code").value.trim()); connect(); };
 
 // Pause when nobody's touching it, so an open tab doesn't hold the GPU.
-setInterval(() => { if (session.racing && Date.now() - lastInput > 60000) pause(); }, 2000);
+setInterval(() => { if (session.racing && Date.now() - lastInput > 30000) pause(); }, 2000);
 document.addEventListener("visibilitychange", () => { if (document.hidden && session.racing) pause(); });
+addEventListener("pagehide", () => { if (session.reactor || session.ws || waitState.ticketId) stop(true); });
 
 fetch("assets/meta.json").then(r => r.json()).then(m => {
   META = m;
   if (!tracksOf("mkds").some(t => t.id === sel.track)) sel.track = tracksOf("mkds")[0].id;
+  $("games").hidden = !tracksOf("sm64").length;
   setGame(game);
+  fetchQueueStatus();
 });
+setInterval(() => { if (!document.hidden && !session.ws && !session.reactor && !session.racing) fetchQueueStatus(); }, 15000);
 </script>
 </body>
 </html>

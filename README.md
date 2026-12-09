@@ -25,7 +25,8 @@ Games: **Mario Kart DS** (Yoshi Falls, Moo Moo Farm, Waluigi Pinball, Delfino Sq
 3. **Train.** A block-causal latent DiT conditioned on the keys at each frame, trained with
    flow matching and diffusion forcing. 100k steps take about 9 hours per track on an RTX 6000 Ada.
 4. **Play.** The model generates each frame from the last 15 and the keys held, with
-   5 denoising steps, a KV cache and CUDA graphs: 15 fps on an L4.
+   4–5 denoising steps, native bf16, a KV cache and batched CUDA graphs: up to 14
+   concurrent sessions at 15 fps on a single RTX 6000 Pro (or 15 fps per player on an L4).
 
 Generated from real starting frames with the keys that were actually pressed, as training goes on:
 
@@ -71,8 +72,8 @@ Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
 
 - [docs/mario-kart-ds.md](docs/mario-kart-ds.md): data collection, the bot, the dataset format
 - [docs/supertuxkart.md](docs/supertuxkart.md): setup notes, the driver's modes, the dataset format
-- [docs/hosting.md](docs/hosting.md): export a checkpoint and host the player (locally or on Modal)
-- [demo/README.md](demo/README.md): serve the SuperTuxKart model on [Reactor](https://docs.reactor.inc) and play it in the browser
+- [docs/hosting.md](docs/hosting.md): export a checkpoint and host the player (Reactor batched WebRTC, local GPU overflow + Redis FIFO queue, or Modal)
+- [demo/README.md](demo/README.md): serve the SuperTuxKart model on [Reactor](https://docs.reactor.inc) and play it in the browser (Next.js demo)
 - [docs/PLAN.md](docs/PLAN.md): the original design notes
 
 ## Layout
@@ -81,7 +82,9 @@ Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
 game_wms/   encode, data, model (causal DiT), train, sample, fast (real-time generation)
   mkds/     Mario Kart DS: emulator, track from the ROM, bot, collect, local web player
   tuxkart/  SuperTuxKart: collect, bot, coverage, preview, local player
-deploy/     export a bundle, the hosted player (Modal), eval, the web page
+deploy/     export a bundle, batched Reactor MKDS server (deploy/reactor/), local GPU
+            overflow server (local_server.py), Vercel Redis FIFO queue APIs (deploy/api/),
+            Modal fallback, and the static web player (deploy/site/)
 demo/       the SuperTuxKart model on Reactor: the runtime adapter, weights prep, a browser client
 ```
 

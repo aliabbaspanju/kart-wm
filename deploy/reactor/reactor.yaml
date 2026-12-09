@@ -1,0 +1,44 @@
+$schema: reactor/v2
+
+model:
+  name: your-org/mkds-wm
+  description: |
+    Drive a Mario Kart DS race across four courses (Yoshi Falls, Moo Moo Farm,
+    Waluigi Pinball, Delfino Square) generated frame by frame at 15 fps.
+    Up to 14 concurrent sessions per GPU, stepped together in one batch.
+  resources:
+    sessions:
+      # No count: the CLI sets it to runtime.model_server.max_batch, so every
+      # session runtime has a row in the batch.
+      shared_memory:
+        input: 64Ki   # a step's keys and, on a new race, its track & seed
+        output: 256Ki # a step's 128x128 RGB frame: 48 KiB
+
+runtime:
+  import: mkds_app:MkdsApp
+  model_server:
+    import: mkds_server:MkdsServer
+    # Concurrent races per GPU instance (also sets the session count).
+    max_batch: 14
+    # Longer than one 66.7 ms frame period so live sessions stay locked in one
+    # batch instead of splitting into alternating half-batches. Closes early as
+    # soon as every live session has a request waiting.
+    batch_window: 0.07
+  weights_path: ../bundle
+  recording:
+    enabled: true
+    chunk_seconds: 4
+    clip_max_seconds: 300
+    video_track: main_video
+    video:
+      codec: h264
+      preset: veryfast
+      crf: 23
+
+build:
+  runtime_version: "3.12.1"
+  python_version: "3.12"
+  cuda_version: "12.9.1"
+  python_requirements: requirements.txt
+  runtime_env:
+    HF_HUB_OFFLINE: "1"
