@@ -25,11 +25,13 @@ import io
 import json
 import logging
 import os
+import queue
 import re
 import signal
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -155,6 +157,9 @@ class LocalGpuServer:
         self.slots_lock = threading.Lock()
         self.stop_event = threading.Event()
         self.gpu_thread: threading.Thread | None = None
+        self.encode_thread: threading.Thread | None = None
+        self.encode_q: queue.Queue[list[tuple[PlayerSlot, Any, int, bool]]] = queue.Queue(maxsize=2)
+        self.encode_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="jpeg")
         self.current_fps: float = float(FPS)
 
         self.redis_url = (os.environ.get("KV_REST_API_URL") or "").strip().rstrip("/")
@@ -213,6 +218,34 @@ class LocalGpuServer:
 
         self.loop.call_soon_threadsafe(_put)
 
+    @staticmethod
+    def _encode_jpeg(frame: Any) -> bytes:
+        buf = io.BytesIO()
+        Image.fromarray(frame).save(buf, format="JPEG", quality=JPEG_QUALITY)
+        return buf.getvalue()
+
+    def _encode_loop(self) -> None:
+        while not self.stop_event.is_set():
+            try:
+                batch = self.encode_q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if not batch:
+                continue
+            # Encode all frames in this step in parallel on CPU while GPU runs the next step.
+            jpegs = (
+                [self._encode_jpeg(batch[0][1])]
+                if len(batch) == 1
+                else list(self.encode_pool.map(self._encode_jpeg, [item[1] for item in batch]))
+            )
+            fps_val = round(self.current_fps, 1)
+            for (slot, _frame, step_trained, send_stats), jpg in zip(batch, jpegs):
+                if slot.closed:
+                    continue
+                self._enqueue_from_gpu(slot, jpg)
+                if send_stats:
+                    self._enqueue_from_gpu(slot, json.dumps({"fps": fps_val, "step": step_trained}))
+
     def _gpu_loop(self) -> None:
         log.info("GPU batch loop started (max_batch=%d, target=%d fps)", self.max_players, FPS)
         step_times: list[float] = []
@@ -254,18 +287,27 @@ class LocalGpuServer:
                 continue
 
             now = time.monotonic()
+            batch: list[tuple[PlayerSlot, Any, int, bool]] = []
             for row, res in outcomes.items():
                 slot = active_slots.get(row)
                 if slot is None or slot.closed or not isinstance(res, MkdsResult):
                     continue
                 slot.step_trained = res.step_trained
-                buf = io.BytesIO()
-                Image.fromarray(res.frame).save(buf, format="JPEG", quality=JPEG_QUALITY)
-                self._enqueue_from_gpu(slot, buf.getvalue())
-                if now - slot.last_stats >= 1.0:
+                send_stats = (now - slot.last_stats) >= 1.0
+                if send_stats:
                     slot.last_stats = now
-                    msg = json.dumps({"fps": round(self.current_fps, 1), "step": res.step_trained})
-                    self._enqueue_from_gpu(slot, msg)
+                batch.append((slot, res.frame, res.step_trained, send_stats))
+
+            if batch:
+                if self.encode_q.full():
+                    try:
+                        self.encode_q.get_nowait()
+                    except queue.Empty:
+                        pass
+                try:
+                    self.encode_q.put_nowait(batch)
+                except queue.Full:
+                    pass
 
             elapsed = time.monotonic() - t0
             step_times.append(elapsed)
@@ -472,6 +514,8 @@ class LocalGpuServer:
         self.loop = asyncio.get_running_loop()
         self.load_model()
 
+        self.encode_thread = threading.Thread(target=self._encode_loop, name="jpeg-encode", daemon=True)
+        self.encode_thread.start()
         self.gpu_thread = threading.Thread(target=self._gpu_loop, name="gpu-batch", daemon=True)
         self.gpu_thread.start()
 
@@ -501,6 +545,7 @@ class LocalGpuServer:
         finally:
             log.info("Shutting down local GPU server...")
             self.stop_event.set()
+            self.encode_pool.shutdown(wait=False)
             hb_task.cancel()
             try:
                 await hb_task
